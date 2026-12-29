@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -37,6 +39,19 @@ fun parseAccount(input: String): Account? {
     val name = (m?.groupValues?.get(1) ?: input.trim().removePrefix("@")).trim()
     if (name.isEmpty() || name.contains(" ") || name.contains("/")) return null
     return Account(name, "https://www.tiktok.com/@$name", 0)
+}
+
+suspend fun resolveLink(input: String): String = withContext(Dispatchers.IO) {
+    val link = Regex("https?://\\S+").find(input)?.value ?: return@withContext input
+    if ("@" in link) return@withContext link
+    runCatching {
+        val c = java.net.URL(link).openConnection() as java.net.HttpURLConnection
+        c.setRequestProperty("User-Agent", "Mozilla/5.0")
+        c.connectTimeout = 15000
+        c.readTimeout = 15000
+        c.responseCode
+        c.url.toString().also { c.disconnect() }
+    }.getOrDefault(link)
 }
 
 @Composable
@@ -88,9 +103,12 @@ fun AccountsScreen() {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val a = parseAccount(text)
-                    if (a != null) {
-                        Store.addAccount(a); selected = a.name; showAdd = false; refresh(a)
+                    showAdd = false
+                    error = null
+                    scope.launch {
+                        val a = parseAccount(resolveLink(text.trim()))
+                        if (a != null) { Store.addAccount(a); selected = a.name; refresh(a) }
+                        else error = "ما عرفت الحساب. اكتب @اسم_المستخدم"
                     }
                 }) { Text("إضافة") }
             },
@@ -123,6 +141,7 @@ fun AccountsScreen() {
         Spacer(Modifier.height(12.dp))
 
         if (acc == null) {
+            error?.let { Text(it, color = Color(0xFFFF6B6B)) }
             Text("أضف حساب تيك توك حتى تظهر فيديوهاته هنا", color = Color.Gray)
             return@Column
         }
@@ -155,7 +174,7 @@ fun AccountsScreen() {
         error?.let { Text(it, color = Color(0xFFFF6B6B), fontSize = 12.sp) }
 
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(105.dp),
+            columns = GridCells.Fixed(2),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.weight(1f)

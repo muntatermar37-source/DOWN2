@@ -17,7 +17,7 @@ import java.io.File
 import java.util.UUID
 
 /** state: 0 انتظار، 1 جاري، 2 تم، 3 فشل */
-data class Task(val key: String, val url: String, val title: String, val progress: Float = 0f, val state: Int = 0, val msg: String = "")
+data class Task(val key: String, val url: String, val title: String, val progress: Float = 0f, val state: Int = 0, val msg: String = "", val thumb: String = "")
 
 object Downloader {
     val tasks = MutableStateFlow<List<Task>>(emptyList())
@@ -33,6 +33,7 @@ object Downloader {
         val app = ctx.applicationContext
         val key = UUID.randomUUID().toString()
         tasks.update { it + Task(key, url, title) }
+        app.startForegroundService(android.content.Intent(app, DownloadService::class.java))
         scope.launch { sem.withPermit { run(app, key, url, vid, title) } }
     }
 
@@ -90,7 +91,7 @@ object Downloader {
                 ?.maxByOrNull { it.length() } ?: throw IllegalStateException("لم يتم العثور على الملف المنزّل")
             val uri = saveToGallery(ctx, f, title.ifBlank { id }, id)
             Store.addLib(LibItem(uri.toString(), title.ifBlank { id }, platformOf(url), id, System.currentTimeMillis()))
-            upd(key) { it.copy(state = 2, progress = 1f) }
+            upd(key) { it.copy(state = 2, progress = 1f, thumb = uri.toString()) }
         } catch (e: Exception) {
             upd(key) { it.copy(state = 3, msg = (e.message ?: "خطأ").takeLast(250)) }
         } finally {

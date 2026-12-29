@@ -8,6 +8,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +53,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleIntent(intent)
+        if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         setContent { AppRoot() }
     }
 
@@ -67,17 +73,17 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-val Bg = Color(0xFF140F26)
-val Card2 = Color(0xFF2A2145)
-val Purple = Color(0xFFA06CD5)
+val Bg = Color(0xFF0E0E14)
+val Card2 = Color(0xFF1C1C27)
+val Purple = Color(0xFF6C7BFF)
 val Green = Color(0xFF1FA463)
 
 @Composable
 fun AppRoot() {
     val scheme = darkColorScheme(
-        primary = Purple, onPrimary = Color.White, background = Bg, surface = Color(0xFF1E1836),
+        primary = Purple, onPrimary = Color.White, background = Bg, surface = Color(0xFF15151E),
         surfaceVariant = Card2, onBackground = Color.White, onSurface = Color.White,
-        secondaryContainer = Color(0xFF3B2A63)
+        secondaryContainer = Color(0xFF2C3060)
     )
     val items = listOf(
         "تنزيل" to Icons.Default.Download,
@@ -168,6 +174,11 @@ fun HomeScreen() {
             items(tasks.reversed(), key = { it.key }) { t ->
                 Card(colors = CardDefaults.cardColors(containerColor = Card2)) {
                     Column(Modifier.padding(12.dp)) {
+                        if (t.thumb.isNotBlank()) AsyncImage(
+                            model = t.thumb, contentDescription = null, contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp))
+                                .clickable { play(ctx, t.thumb) }
+                        )
                         Text(t.title.ifBlank { t.url }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(6.dp))
                         when (t.state) {
@@ -195,27 +206,29 @@ fun LibraryScreen() {
         Text("تنزيلاتي (${lib.size})", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
         if (lib.isEmpty()) Text("ماكو فيديوهات منزّلة للحين", color = Color.Gray)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(lib, key = { it.uri }) { it ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Card2),
-                    onClick = { play(ctx, it.uri) }
-                ) {
-                    Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(
-                            model = it.uri, contentDescription = null, contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(width = 64.dp, height = 90.dp).clip(RoundedCornerShape(10.dp))
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(it.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text("${it.platform} • ${df.format(Date(it.date))}", fontSize = 12.sp, color = Color.Gray)
-                        }
-                        IconButton(onClick = {
-                            try { ctx.contentResolver.delete(Uri.parse(it.uri), null, null) } catch (_: Exception) { }
-                            Store.removeLib(it.uri)
-                        }) { Icon(Icons.Default.Delete, null, tint = Color(0xFFFF6B6B)) }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            gridItems(lib, key = { it.uri }) { v ->
+                Column {
+                    Box(
+                        Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(16.dp))
+                            .background(Card2).clickable { play(ctx, v.uri) }
+                    ) {
+                        AsyncImage(v.uri, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        Icon(Icons.Default.PlayArrow, null, Modifier.align(Alignment.Center).size(48.dp), tint = Color.White)
+                        IconButton(
+                            modifier = Modifier.align(Alignment.TopEnd),
+                            onClick = {
+                                try { ctx.contentResolver.delete(Uri.parse(v.uri), null, null) } catch (_: Exception) { }
+                                Store.removeLib(v.uri)
+                            }
+                        ) { Icon(Icons.Default.Delete, null, tint = Color(0xFFFF6B6B)) }
                     }
+                    Text(v.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+                    Text("${v.platform} • ${df.format(Date(v.date))}", fontSize = 11.sp, color = Color.Gray)
                 }
             }
         }
