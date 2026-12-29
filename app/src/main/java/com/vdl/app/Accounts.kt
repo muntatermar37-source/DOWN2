@@ -84,7 +84,13 @@ fun AccountsScreen() {
     var peek by remember { mutableStateOf(false) }
     fun refresh(a: Account) {
         selected = a.name; count = 0; peek = false; error = null
-        fetching = a.name; loading = true
+        fetching = null; loading = true
+        scope.launch {
+            // الطريقة الأولى yt-dlp، وإذا فشلت الصفحة المخفية
+            runCatching { Downloader.fetchAccount("https://www.tiktok.com/@${a.name}") }
+                .onSuccess { Store.saveVideos(a, it); loading = false }
+                .onFailure { fetching = a.name }
+        }
     }
 
     if (showAdd) {
@@ -178,6 +184,7 @@ Column {
             }
         }
         error?.let { Text(it, color = Color(0xFFFF6B6B), fontSize = 12.sp) }
+        if (loading && fetching == null) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (fetching != null) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             if (count >= 0) Text("جاري جلب الفيديوهات… $count", fontSize = 13.sp, color = Purple)
