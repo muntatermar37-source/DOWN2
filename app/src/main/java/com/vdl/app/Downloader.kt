@@ -67,7 +67,8 @@ object Downloader {
 
             val req = YoutubeDLRequest(url)
             req.addOption("-o", dir.absolutePath + "/%(id)s.%(ext)s")
-            req.addOption("-f", "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b")
+            req.addOption("-f", "bv*+ba/b")
+            req.addOption("-S", "res,fps,vcodec:h264,acodec:m4a")
             req.addOption("--merge-output-format", "mp4")
             req.addOption("--no-playlist")
             req.addOption("--no-mtime")
@@ -90,7 +91,7 @@ object Downloader {
             val f = dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
                 ?.maxByOrNull { it.length() } ?: throw IllegalStateException("لم يتم العثور على الملف المنزّل")
             val uri = saveToGallery(ctx, f, title.ifBlank { id }, id)
-            Store.addLib(LibItem(uri.toString(), title.ifBlank { id }, platformOf(url), id, System.currentTimeMillis()))
+            Store.addLib(LibItem(uri.toString(), title.ifBlank { id }, platformOf(url), id, System.currentTimeMillis(), url))
             upd(key) { it.copy(state = 2, progress = 1f, thumb = uri.toString()) }
         } catch (e: Exception) {
             upd(key) { it.copy(state = 3, msg = (e.message ?: "خطأ").takeLast(250)) }

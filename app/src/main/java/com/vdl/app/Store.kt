@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class LibItem(val uri: String, val title: String, val platform: String, val vid: String, val date: Long)
+data class LibItem(val uri: String, val title: String, val platform: String, val vid: String, val date: Long, val url: String = "")
 data class VideoEntry(val id: String, val url: String, val title: String, val duration: Int, val thumb: String)
 data class Account(val name: String, val url: String, val updated: Long)
 
@@ -18,7 +18,7 @@ object Store {
     fun init(c: Context) {
         sp = c.getSharedPreferences("vdl", Context.MODE_PRIVATE)
         library.value = readArr("lib").map {
-            LibItem(it.getString("uri"), it.optString("title"), it.optString("platform"), it.optString("vid"), it.optLong("date"))
+            LibItem(it.getString("uri"), it.optString("title"), it.optString("platform"), it.optString("vid"), it.optLong("date"), it.optString("url"))
         }
         accounts.value = readArr("acc").map { Account(it.getString("name"), it.getString("url"), it.optLong("updated")) }
     }
@@ -33,7 +33,7 @@ object Store {
     }
 
     private fun persistLib() = writeArr("lib", library.value.map {
-        JSONObject().put("uri", it.uri).put("title", it.title).put("platform", it.platform).put("vid", it.vid).put("date", it.date)
+        JSONObject().put("uri", it.uri).put("title", it.title).put("platform", it.platform).put("vid", it.vid).put("date", it.date).put("url", it.url)
     })
 
     private fun persistAcc() = writeArr("acc", accounts.value.map {

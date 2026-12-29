@@ -73,22 +73,22 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-val Bg = Color(0xFF0E0E14)
-val Card2 = Color(0xFF1C1C27)
-val Purple = Color(0xFF6C7BFF)
+val Bg = Color(0xFF000000)
+val Card2 = Color(0xFF17181C)
+val Purple = Color(0xFF00C2A8)
 val Green = Color(0xFF1FA463)
 
 @Composable
 fun AppRoot() {
     val scheme = darkColorScheme(
-        primary = Purple, onPrimary = Color.White, background = Bg, surface = Color(0xFF15151E),
+        primary = Purple, onPrimary = Color.White, background = Bg, surface = Color(0xFF0D0E11),
         surfaceVariant = Card2, onBackground = Color.White, onSurface = Color.White,
-        secondaryContainer = Color(0xFF2C3060)
+        secondaryContainer = Color(0xFF103D37)
     )
     val items = listOf(
-        "تنزيل" to Icons.Default.Download,
+        "الرئيسية" to Icons.Default.Home,
         "تيك توك" to Icons.Default.Person,
-        "تنزيلاتي" to Icons.Default.VideoLibrary,
+        "الإشعارات" to Icons.Default.Notifications,
         "الإعدادات" to Icons.Default.Settings
     )
     MaterialTheme(colorScheme = scheme) {
@@ -112,7 +112,7 @@ fun AppRoot() {
                     when (Shared.tab.intValue) {
                         0 -> HomeScreen()
                         1 -> AccountsScreen()
-                        2 -> LibraryScreen()
+                        2 -> NotesScreen()
                         else -> SettingsScreen()
                     }
                 }
@@ -122,118 +122,10 @@ fun AppRoot() {
 }
 
 fun play(ctx: Context, uri: String) {
-    try {
-        ctx.startActivity(
-            Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri), "video/*")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        )
-    } catch (_: Exception) { }
+    ctx.startActivity(Intent(ctx, PlayerActivity::class.java).setData(Uri.parse(uri)))
 }
 
 fun fmtDur(s: Int) = "%d:%02d".format(s / 60, s % 60)
-
-@Composable
-fun HomeScreen() {
-    val ctx = LocalContext.current
-    val tasks by Downloader.tasks.collectAsState()
-    val ready by App.ready.collectAsState()
-    val err by App.initError.collectAsState()
-    var link by Shared.link
-
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("تنزيل فيديو من رابط", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("إنستغرام • يوتيوب • تيك توك • X • فيسبوك وغيرها", fontSize = 13.sp, color = Color.Gray)
-        Spacer(Modifier.height(14.dp))
-        OutlinedTextField(
-            value = link, onValueChange = { link = it },
-            label = { Text("ألصق الرابط هنا") },
-            singleLine = true, modifier = Modifier.fillMaxWidth(),
-            trailingIcon = {
-                IconButton(onClick = {
-                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.primaryClip?.getItemAt(0)?.text?.let { link = it.toString().trim() }
-                }) { Icon(Icons.Default.ContentPaste, null) }
-            }
-        )
-        Spacer(Modifier.height(10.dp))
-        Button(
-            onClick = { Downloader.enqueue(ctx, link.trim()); link = "" },
-            enabled = link.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().height(50.dp)
-        ) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(8.dp)); Text("تنزيل") }
-        if (!ready) {
-            Spacer(Modifier.height(8.dp))
-            Text(err?.let { "فشل تهيئة المحرك: $it" } ?: "جاري تهيئة المحرك (أول مرة تاخذ شوية)…", fontSize = 12.sp, color = Color(0xFFFFB74D))
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("التحميلات", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = { Downloader.clearFinished() }) { Text("مسح المنتهية") }
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(tasks.reversed(), key = { it.key }) { t ->
-                Card(colors = CardDefaults.cardColors(containerColor = Card2)) {
-                    Column(Modifier.padding(12.dp)) {
-                        if (t.thumb.isNotBlank()) AsyncImage(
-                            model = t.thumb, contentDescription = null, contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp))
-                                .clickable { play(ctx, t.thumb) }
-                        )
-                        Text(t.title.ifBlank { t.url }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(6.dp))
-                        when (t.state) {
-                            0 -> Text("بالانتظار…", fontSize = 12.sp, color = Color.Gray)
-                            1 -> {
-                                LinearProgressIndicator(progress = { t.progress }, modifier = Modifier.fillMaxWidth())
-                                Text("${(t.progress * 100).toInt()}%", fontSize = 12.sp, color = Color.Gray)
-                            }
-                            2 -> Text("✔ تم الحفظ بالاستوديو", fontSize = 12.sp, color = Green)
-                            else -> Text("✘ ${t.msg}", fontSize = 12.sp, color = Color(0xFFFF6B6B))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun LibraryScreen() {
-    val ctx = LocalContext.current
-    val lib by Store.library.collectAsState()
-    val df = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.US) }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("تنزيلاتي (${lib.size})", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-        if (lib.isEmpty()) Text("ماكو فيديوهات منزّلة للحين", color = Color.Gray)
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            gridItems(lib, key = { it.uri }) { v ->
-                Column {
-                    Box(
-                        Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(16.dp))
-                            .background(Card2).clickable { play(ctx, v.uri) }
-                    ) {
-                        AsyncImage(v.uri, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                        Icon(Icons.Default.PlayArrow, null, Modifier.align(Alignment.Center).size(48.dp), tint = Color.White)
-                        IconButton(
-                            modifier = Modifier.align(Alignment.TopEnd),
-                            onClick = {
-                                try { ctx.contentResolver.delete(Uri.parse(v.uri), null, null) } catch (_: Exception) { }
-                                Store.removeLib(v.uri)
-                            }
-                        ) { Icon(Icons.Default.Delete, null, tint = Color(0xFFFF6B6B)) }
-                    }
-                    Text(v.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
-                    Text("${v.platform} • ${df.format(Date(v.date))}", fontSize = 11.sp, color = Color.Gray)
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun SettingsScreen() {

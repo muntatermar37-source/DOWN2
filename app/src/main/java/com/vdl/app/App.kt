@@ -13,6 +13,7 @@ class App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         Store.init(this)
+        Notes.init(this)
         Thread {
             try {
                 YoutubeDL.getInstance().init(this)

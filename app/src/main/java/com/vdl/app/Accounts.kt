@@ -70,7 +70,7 @@ fun AccountsScreen() {
     val df = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.US) }
 
     val acc = accounts.find { it.name == selected } ?: accounts.firstOrNull()
-    val videos = remember(acc?.name, ver) { acc?.let { Store.videosOf(it.name) } ?: emptyList() }
+    val videos = remember(acc?.name, acc?.updated, ver) { acc?.let { Store.videosOf(it.name) } ?: emptyList() }
     val done = lib.associateBy { it.vid }
     val remaining = videos.filter { done[it.id] == null }
     val shown = when (filter) {
@@ -172,6 +172,9 @@ fun AccountsScreen() {
             }
         }
         error?.let { Text(it, color = Color(0xFFFF6B6B), fontSize = 12.sp) }
+        OutlinedButton(onClick = {
+            ctx.startActivity(android.content.Intent(ctx, TikActivity::class.java).putExtra("name", acc.name))
+        }) { Text("جلب الفيديوهات من المتصفح") }
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
