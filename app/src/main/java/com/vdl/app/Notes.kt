@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Note(val app: String, val title: String, val text: String, val time: Long)
+data class Note(val app: String, val title: String, val text: String, val time: Long, val img: String = "")
 
 object Notes {
     val list = MutableStateFlow<List<Note>>(emptyList())
@@ -19,17 +19,21 @@ object Notes {
         val a = JSONArray(sp!!.getString("n", "[]"))
         blocked.value = sp!!.getStringSet("off", emptySet())!!.toSet()
         list.value = (0 until a.length()).map { a.getJSONObject(it) }
-            .map { Note(it.getString("a"), it.getString("t"), it.getString("x"), it.getLong("d")) }
+            .map { Note(it.getString("a"), it.getString("t"), it.getString("x"), it.getLong("d"), it.optString("i")) }
     }
     private fun set(l: List<Note>) {
+        (list.value.map { it.img } - l.map { it.img }.toSet()).filter { it.isNotBlank() }.forEach { java.io.File(it).delete() }
         list.value = l
         sp?.edit()?.putString("n", JSONArray(l.map {
-            JSONObject().put("a", it.app).put("t", it.title).put("x", it.text).put("d", it.time)
+            JSONObject().put("a", it.app).put("t", it.title).put("x", it.text).put("d", it.time).put("i", it.img)
         }).toString())?.apply()
     }
     fun add(n: Note) {
         val last = list.value.firstOrNull()
-        if (last?.app == n.app && last.title == n.title && last.text == n.text) return
+        if (last?.app == n.app && last.title == n.title && last.text == n.text && (n.img.isBlank() || last.img.isNotBlank())) {
+            if (n.img.isNotBlank()) java.io.File(n.img).delete()
+            return
+        }
         set((listOf(n) + list.value).take(1000))
     }
     fun clear() = set(emptyList())
@@ -51,6 +55,19 @@ class NoteService : NotificationListenerService() {
         val app = runCatching {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(s.packageName, 0)).toString()
         }.getOrDefault(s.packageName)
-        Notes.add(Note(app, title, text, s.postTime))
+        @Suppress("DEPRECATION")
+        val bmp = runCatching {
+            e.getParcelable<android.graphics.Bitmap>(Notification.EXTRA_PICTURE)
+                ?: if (android.os.Build.VERSION.SDK_INT >= 31)
+                    (e.getParcelable<android.graphics.drawable.Icon>(Notification.EXTRA_PICTURE_ICON)
+                        ?.loadDrawable(this) as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                else null
+        }.getOrNull()
+        val img = if (bmp == null) "" else runCatching {
+            val f = java.io.File(filesDir, "noteimg").apply { mkdirs() }.resolve("${java.util.UUID.randomUUID()}.jpg")
+            f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+            f.absolutePath
+        }.getOrDefault("")
+        Notes.add(Note(app, title, text, s.postTime, img))
     }
 }

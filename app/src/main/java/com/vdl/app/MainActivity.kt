@@ -95,7 +95,7 @@ fun AppRoot() {
         "الإشعارات" to Icons.Default.Notifications,
         "الإعدادات" to Icons.Default.Settings
     )
-    MaterialTheme(colorScheme = scheme) {
+    MaterialTheme(colorScheme = scheme, shapes = Shapes(small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(20.dp))) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Scaffold(
                 containerColor = Bg,

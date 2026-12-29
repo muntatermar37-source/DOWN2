@@ -162,7 +162,7 @@ fun AccountsScreen() {
             Button(
                 enabled = remaining.isNotEmpty(),
                 onClick = { remaining.forEach { Downloader.enqueue(ctx, it.url, it.id, it.title) } }
-            ) { Text("تنزيل الباقي (${remaining.size})") }
+            ) { Icon(Icons.Default.Download, null); Spacer(Modifier.width(4.dp)); Text("تنزيل الكل (${remaining.size})") }
             OutlinedButton(enabled = !loading, onClick = { refresh(acc) }) {
                 if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 else Icon(Icons.Default.Refresh, null, Modifier.size(18.dp))

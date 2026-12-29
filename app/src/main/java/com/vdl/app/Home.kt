@@ -40,7 +40,18 @@ fun HomeScreen() {
     val tasks by Downloader.tasks.collectAsState()
     var link by Shared.link
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("تنزيل فيديو", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF7C4DCC), Color(0xFF4B3475))))
+                .padding(20.dp), verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.CloudDownload, null, Modifier.size(44.dp), tint = Color.White)
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text("تنزيل فيديو", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("تيك توك • X • يوتيوب • إنستغرام", fontSize = 12.sp, color = Color.White)
+            }
+        }
                 OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), singleLine = true,
                     shape = RoundedCornerShape(30.dp), placeholder = { Text("ألصق الرابط هنا") },
                     trailingIcon = {
@@ -65,6 +76,23 @@ fun HomeScreen() {
                     }
                     TextButton({ Downloader.cancel(t.key) }) { Text(if (t.state < 2) "إلغاء التنزيل" else "إخفاء") }
                 }
+            }
+        }
+        val last = Store.library.collectAsState().value.sortedByDescending { it.date }.take(10)
+        if (last.isNotEmpty()) Text("🕘 آخر التنزيلات", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        last.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { v ->
+                    Column(Modifier.weight(1f)) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(20.dp))
+                            .background(Card2).clickable { play(ctx, v.uri) }) {
+                            AsyncImage(v.uri, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            Icon(Icons.Default.PlayCircle, null, Modifier.align(Alignment.Center).size(52.dp), tint = Color.White)
+                        }
+                        Text(v.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -165,6 +193,9 @@ fun NotesScreen() {
                             Text("${n.app} • ${df.format(Date(n.time))}", fontSize = 11.sp, color = Purple)
                             Text(n.title, fontWeight = FontWeight.Bold)
                             Text(n.text, fontSize = 13.sp)
+                            if (n.img.isNotBlank()) AsyncImage(java.io.File(n.img), null,
+                                Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(12.dp)),
+                                contentScale = ContentScale.Fit)
                         }
                     }
                 }

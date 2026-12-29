@@ -38,6 +38,7 @@ class TikActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private var web: WebView? = null
     private var saved = 0
+    private var idle = 0
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -59,7 +60,7 @@ class TikActivity : Activity() {
         col.addView(w, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(col)
         w.loadUrl("https://www.tiktok.com/@$name")
-        val js = """(function(){window.scrollBy(0,1500);return Array.from(document.querySelectorAll('a[href*="/video/"]')).map(function(a){var i=a.querySelector('img');return [a.href,i?i.src:'',i?i.alt:'']})})()"""
+        val js = """(function(){window.scrollTo(0,document.body.scrollHeight);return Array.from(document.querySelectorAll('a[href*="/video/"]')).map(function(a){var i=a.querySelector('img');return [a.href,i?i.src:'',i?i.alt:'']})})()"""
         handler.post(object : Runnable {
             override fun run() {
                 w.evaluateJavascript(js) { r ->
@@ -73,6 +74,7 @@ class TikActivity : Activity() {
                                 found[id] = VideoEntry(id, url, x.getString(2), 0, x.getString(1))
                         }
                     }
+                    idle = if (found.size > saved) 0 else idle + 1
                     btn.text = "عرض بالقائمة (${found.size})"
                     val acc = Store.accounts.value.find { it.name == name }
                     if (acc != null && found.size > saved) {
@@ -80,7 +82,8 @@ class TikActivity : Activity() {
                         Store.saveVideos(acc, found.values.toList())
                     }
                 }
-                handler.postDelayed(this, 2000)
+                if (found.isNotEmpty() && idle >= 8) finish()
+                else handler.postDelayed(this, 2000)
             }
         })
     }
