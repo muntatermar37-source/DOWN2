@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Note(val app: String, val title: String, val text: String, val time: Long, val img: String = "")
+data class Note(val app: String, val title: String, val text: String, val time: Long, val img: String = "", val from: String = "")
 
 object Notes {
     val list = MutableStateFlow<List<Note>>(emptyList())
@@ -19,16 +19,23 @@ object Notes {
         val a = JSONArray(sp!!.getString("n", "[]"))
         blocked.value = sp!!.getStringSet("off", emptySet())!!.toSet()
         list.value = (0 until a.length()).map { a.getJSONObject(it) }
-            .map { Note(it.getString("a"), it.getString("t"), it.getString("x"), it.getLong("d"), it.optString("i")) }
+            .map { Note(it.getString("a"), it.getString("t"), it.getString("x"), it.getLong("d"), it.optString("i"), it.optString("f")) }
     }
     private fun set(l: List<Note>) {
         (list.value.map { it.img } - l.map { it.img }.toSet()).filter { it.isNotBlank() }.forEach { java.io.File(it).delete() }
         list.value = l
         sp?.edit()?.putString("n", JSONArray(l.map {
-            JSONObject().put("a", it.app).put("t", it.title).put("x", it.text).put("d", it.time).put("i", it.img)
+            JSONObject().put("a", it.app).put("t", it.title).put("x", it.text).put("d", it.time).put("i", it.img).put("f", it.from)
         }).toString())?.apply()
     }
-    fun add(n: Note) {
+    @Synchronized fun merge(n: Note) {
+        if (list.value.any { it.time == n.time && it.app == n.app && it.title == n.title && it.text == n.text }) {
+            if (n.img.isNotBlank()) java.io.File(n.img).delete()
+            return
+        }
+        set((listOf(n) + list.value).sortedByDescending { it.time }.take(1000))
+    }
+    @Synchronized fun add(n: Note) {
         val last = list.value.firstOrNull()
         if (last?.app == n.app && last.title == n.title && last.text == n.text && (n.img.isBlank() || last.img.isNotBlank())) {
             if (n.img.isNotBlank()) java.io.File(n.img).delete()
@@ -46,6 +53,21 @@ object Notes {
 }
 
 class NoteService : NotificationListenerService() {
+    override fun onListenerConnected() {
+        val nm = getSystemService(android.app.NotificationManager::class.java)
+        nm.createNotificationChannel(android.app.NotificationChannel("sync", "المزامنة", android.app.NotificationManager.IMPORTANCE_MIN))
+        if (!Sync.prefs(this).getString("code", "").isNullOrEmpty())
+            nm.notify(7, Notification.Builder(this, "sync").setSmallIcon(android.R.drawable.stat_notify_sync)
+                .setContentTitle("مزامنة الإشعارات شغالة").setOngoing(true).build())
+        else nm.cancel(7)
+        Sync.start(this)
+    }
+
+    override fun onListenerDisconnected() {
+        Sync.stop()
+        getSystemService(android.app.NotificationManager::class.java).cancel(7)
+    }
+
     override fun onNotificationPosted(s: StatusBarNotification) {
         if (s.packageName == packageName || s.isOngoing || s.packageName in Notes.blocked.value) return
         val e = s.notification.extras

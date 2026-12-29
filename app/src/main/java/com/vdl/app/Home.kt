@@ -190,7 +190,7 @@ fun NotesScreen() {
                 SwipeAway({ Notes.remove(n) }) {
                     Card(Modifier.fillMaxWidth().clickable { copy(ctx, n.title + "\n" + n.text) }) {
                         Column(Modifier.padding(10.dp)) {
-                            Text("${n.app} • ${df.format(Date(n.time))}", fontSize = 11.sp, color = Purple)
+                            Text("${n.app} • ${df.format(Date(n.time))}" + if (n.from.isNotBlank()) " • 📱 ${n.from}" else "", fontSize = 11.sp, color = Purple)
                             Text(n.title, fontWeight = FontWeight.Bold)
                             Text(n.text, fontSize = 13.sp)
                             if (n.img.isNotBlank()) AsyncImage(java.io.File(n.img), null,
@@ -212,6 +212,14 @@ fun NoteSettings() {
     OutlinedButton({ ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, Modifier.fillMaxWidth()) {
         Text("إذن الوصول للإشعارات")
     }
+    var code by remember { mutableStateOf(Sync.prefs(ctx).getString("code", "") ?: "") }
+    OutlinedTextField(code, { code = it.trim() }, Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text("رمز الربط (8 خانات أو أكثر، نفسه بالجهازين)") })
+    Button({
+        Sync.prefs(ctx).edit().putString("code", code).apply()
+        android.service.notification.NotificationListenerService.requestRebind(ComponentName(ctx, NoteService::class.java))
+        android.widget.Toast.makeText(ctx, "انحفظ. طفّي إذن الإشعارات وشغّله مرة ثانية", android.widget.Toast.LENGTH_LONG).show()
+    }, Modifier.fillMaxWidth(), enabled = code.isEmpty() || code.length >= 8) { Text("حفظ رمز الربط") }
     OutlinedButton({ show = true }, Modifier.fillMaxWidth()) { Text("اختيار تطبيقات الإشعارات") }
     if (show) {
         val apps = remember {
