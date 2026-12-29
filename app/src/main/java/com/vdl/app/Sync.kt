@@ -11,6 +11,7 @@ import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.*
 import kotlin.concurrent.thread
+import java.util.concurrent.TimeUnit
 
 /** مزامنة الإشعارات بين جهازين على نفس الشبكة، مشفرة برمز الربط */
 object Sync {
@@ -60,30 +61,43 @@ object Sync {
         } }
         thread { runCatching {
             val sock = DatagramSocket(PORT).also { udp = it; it.broadcast = true }
-            thread {
-                while (running) {
-                    runCatching {
-                        key(c)?.let { k ->
-                            val b = seal(k, id(c))
-                            sock.send(DatagramPacket(b, b.size, InetAddress.getByName("255.255.255.255"), PORT))
-                        }
-                    }
-                    Thread.sleep(10000)
-                }
+            timer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor().also {
+                it.schedule({ hello(c, "h", null) }, 3, TimeUnit.SECONDS)
             }
             val buf = ByteArray(512)
             while (running) {
                 val p = DatagramPacket(buf, buf.size)
                 sock.receive(p)
                 runCatching {
-                    val peer = open(key(c)!!, p.data, p.length)
-                    if (peer != id(c)) send(c, peer, p.address)
+                    val (kind, peer) = open(key(c)!!, p.data, p.length).split(":", limit = 2)
+                    if (peer != id(c)) {
+                        if (kind == "h") hello(c, "r", p.address)
+                        thread { runCatching { send(c, peer, p.address) } }
+                    }
                 }
             }
         } }
     }
 
+    private var timer: java.util.concurrent.ScheduledExecutorService? = null
+    private var pending: java.util.concurrent.ScheduledFuture<*>? = null
+
+    private fun hello(c: Context, kind: String, to: InetAddress?) {
+        runCatching {
+            val b = seal(key(c) ?: return, "$kind:${id(c)}")
+            udp?.send(DatagramPacket(b, b.size, to ?: InetAddress.getByName("255.255.255.255"), PORT))
+        }
+    }
+
+    /** يصفّر العداد مع كل إشعار جديد */
+    @Synchronized fun poke(c: Context) {
+        val app = c.applicationContext
+        pending?.cancel(false)
+        pending = runCatching { timer?.schedule({ hello(app, "h", null) }, 2, TimeUnit.MINUTES) }.getOrNull()
+    }
+
     fun stop() {
+        timer?.shutdownNow()
         running = false
         udp?.close(); tcp?.close()
         lock?.let { if (it.isHeld) it.release() }

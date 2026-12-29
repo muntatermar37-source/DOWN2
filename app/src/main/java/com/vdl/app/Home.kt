@@ -137,7 +137,7 @@ fun AlbumsScreen() {
         item(span = { GridItemSpan(2) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (album != null) IconButton({ album = null }) { Icon(Icons.Default.ArrowBack, null) }
-                Text(album ?: "التنزيلات", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Header(album ?: "التنزيلات", Icons.Default.VideoLibrary)
             }
         }
         if (album == null) items(lib.groupBy { it.platform }.toList(), key = { "a" + it.first }) { (name, list) ->
@@ -179,7 +179,7 @@ fun NotesScreen() {
     var app by remember { mutableStateOf<String?>(null) }
     val df = remember { SimpleDateFormat("MM/dd HH:mm", Locale.US) }
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("الإشعارات", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Header("الإشعارات", Icons.Default.NotificationsActive)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (listOf<String?>(null) + notes.map { it.app }.distinct()).forEach { p ->
                 FilterChip(app == p, { app = p }, { Text(p ?: "الكل") })
@@ -243,5 +243,16 @@ fun NoteSettings() {
             },
             confirmButton = { TextButton({ show = false }) { Text("تم") } }
         )
+    }
+}
+
+@Composable
+fun Header(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp))
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF9D6BFF), Color(0xFF5B35A8)))),
+            contentAlignment = Alignment.Center) { Icon(icon, null, tint = Color.White) }
+        Spacer(Modifier.width(12.dp))
+        Text(title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
     }
 }

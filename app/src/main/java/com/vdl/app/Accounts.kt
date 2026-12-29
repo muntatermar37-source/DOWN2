@@ -119,9 +119,15 @@ fun AccountsScreen() {
         )
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2), modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("🎵 تيك توك", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Box(Modifier.weight(1f)) { Text("🎵 تيك توك", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Purple) }
             Button(onClick = { showAdd = true }) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(4.dp)); Text("إضافة حساب") }
         }
         Spacer(Modifier.height(10.dp))
@@ -177,14 +183,10 @@ fun AccountsScreen() {
         error?.let { Text(it, color = Color(0xFFFF6B6B), fontSize = 12.sp) }
         OutlinedButton(onClick = {
             ctx.startActivity(android.content.Intent(ctx, TikActivity::class.java).putExtra("name", acc.name))
-        }) { Text("جلب الفيديوهات من المتصفح") }
+        }) { Text("إعادة جلب كل الفيديوهات") }
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.weight(1f)
-        ) {
+        }
+        }
             items(shown, key = { it.id }) { v ->
                 val d = done[v.id]
                 val busy = tasks.any { it.url == v.url && it.state < 2 }
@@ -194,7 +196,6 @@ fun AccountsScreen() {
             }
         }
     }
-}
 
 @Composable
 fun VideoCard(v: VideoEntry, done: LibItem?, busy: Boolean, onClick: () -> Unit) {

@@ -12,12 +12,18 @@ import android.widget.*
 import org.json.JSONArray
 
 class PlayerActivity : Activity() {
+    private var player: androidx.media3.exoplayer.ExoPlayer? = null
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        val v = VideoView(this)
+        val uri = intent.data ?: return finish()
+        val p = androidx.media3.exoplayer.ExoPlayer.Builder(this).build().also { player = it }
+        val view = androidx.media3.ui.PlayerView(this)
+        view.player = p
+        view.keepScreenOn = true
+        view.setBackgroundColor(android.graphics.Color.BLACK)
+        view.fitsSystemWindows = true
         val box = FrameLayout(this)
-        box.setBackgroundColor(android.graphics.Color.BLACK)
-        box.addView(v, FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER))
+        box.addView(view)
         val back = TextView(this)
         back.text = "←"
         back.textSize = 32f
@@ -26,10 +32,13 @@ class PlayerActivity : Activity() {
         back.setOnClickListener { finish() }
         box.addView(back, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.LEFT))
         setContentView(box)
-        v.setMediaController(MediaController(this).also { it.setAnchorView(v) })
-        v.setVideoURI(intent.data)
-        v.setOnPreparedListener { v.start() }
+        p.setMediaItem(androidx.media3.common.MediaItem.fromUri(uri))
+        p.repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
+        p.prepare()
+        p.play()
     }
+    override fun onStop() { super.onStop(); player?.pause() }
+    override fun onDestroy() { player?.release(); super.onDestroy() }
 }
 
 /** يفتح صفحة الحساب ويجمع روابط الفيديوهات أثناء التمرير */
@@ -58,7 +67,17 @@ class TikActivity : Activity() {
         col.fitsSystemWindows = true
         col.addView(btn)
         col.addView(w, LinearLayout.LayoutParams(-1, 0, 1f))
-        setContentView(col)
+        val cover = TextView(this)
+        cover.text = "⏳ جاري جلب فيديوهات @$name\n\nاضغط هنا لعرض الصفحة"
+        cover.textSize = 18f
+        cover.gravity = android.view.Gravity.CENTER
+        cover.setTextColor(android.graphics.Color.WHITE)
+        cover.setBackgroundColor(0xFF1D1230.toInt())
+        cover.setOnClickListener { cover.visibility = android.view.View.GONE }
+        val root = FrameLayout(this)
+        root.addView(col)
+        root.addView(cover)
+        setContentView(root)
         w.loadUrl("https://www.tiktok.com/@$name")
         val js = """(function(){window.scrollTo(0,document.body.scrollHeight);return Array.from(document.querySelectorAll('a[href*="/video/"]')).map(function(a){var i=a.querySelector('img');return [a.href,i?i.src:'',i?i.alt:'']})})()"""
         handler.post(object : Runnable {
@@ -82,6 +101,8 @@ class TikActivity : Activity() {
                         Store.saveVideos(acc, found.values.toList())
                     }
                 }
+                if (found.isEmpty() && idle >= 10) cover.visibility = android.view.View.GONE
+                else if (cover.visibility == android.view.View.VISIBLE) cover.text = "⏳ جاري الجلب: ${found.size} فيديو\n\nاضغط هنا لعرض الصفحة"
                 if (found.isNotEmpty() && idle >= 8) finish()
                 else handler.postDelayed(this, 2000)
             }

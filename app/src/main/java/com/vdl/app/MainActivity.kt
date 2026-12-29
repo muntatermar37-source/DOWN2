@@ -100,7 +100,7 @@ fun AppRoot() {
             Scaffold(
                 containerColor = Bg,
                 bottomBar = {
-                    NavigationBar {
+                    NavigationBar(Modifier.clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))) {
                         items.forEachIndexed { i, (label, icon) ->
                             NavigationBarItem(
                                 selected = Shared.tab.intValue == i,
@@ -161,7 +161,7 @@ fun SettingsScreen() {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("الإعدادات", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Header("الإعدادات", Icons.Default.Settings)
 
         Card(colors = CardDefaults.cardColors(containerColor = Card2)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

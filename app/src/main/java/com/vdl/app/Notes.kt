@@ -91,5 +91,6 @@ class NoteService : NotificationListenerService() {
             f.absolutePath
         }.getOrDefault("")
         Notes.add(Note(app, title, text, s.postTime, img))
+        Sync.poke(this)
     }
 }
