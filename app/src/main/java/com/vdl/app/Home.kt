@@ -63,14 +63,15 @@ fun HomeScreen() {
                 Button({ Downloader.enqueue(ctx, link.trim()); link = "" }, Modifier.fillMaxWidth().height(50.dp),
                     enabled = link.isNotBlank()) { Text("تنزيل بأعلى جودة") }
         tasks.reversed().forEach { t ->
-            Card(Modifier.fillMaxWidth()) {
+            val p by androidx.compose.animation.core.animateFloatAsState(t.progress, label = "p")
+            Card(Modifier.fillMaxWidth().pop()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(t.title.ifBlank { t.url }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     when (t.state) {
                         2 -> Text("✔ تم الحفظ", color = Green)
                         3 -> Text(t.msg, fontSize = 12.sp, color = Color(0xFFFF8A80))
                         else -> {
-                            LinearProgressIndicator(progress = { t.progress }, Modifier.fillMaxWidth())
+                            LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth())
                             Text(if (t.state == 0) "بالانتظار…" else "${(t.progress * 100).toInt()}%", fontSize = 12.sp)
                         }
                     }
@@ -80,10 +81,11 @@ fun HomeScreen() {
         }
         val last = Store.library.collectAsState().value.sortedByDescending { it.date }.take(10)
         if (last.isNotEmpty()) Text("🕘 آخر التنزيلات", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        last.chunked(2).forEach { row ->
+        val cols = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 180).coerceIn(2, 5)
+        last.chunked(cols).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { v ->
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).pop()) {
                         Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(20.dp))
                             .background(Card2).clickable { play(ctx, v.uri) }) {
                             AsyncImage(v.uri, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -92,7 +94,7 @@ fun HomeScreen() {
                         Text(v.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
                     }
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -131,24 +133,24 @@ fun AlbumsScreen() {
     }
     androidx.activity.compose.BackHandler(album != null) { album = null }
     LazyVerticalGrid(
-        GridCells.Fixed(2), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
+        GridCells.Adaptive(160.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item(span = { GridItemSpan(2) }) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (album != null) IconButton({ album = null }) { Icon(Icons.Default.ArrowBack, null) }
                 Header(album ?: "التنزيلات", Icons.Default.VideoLibrary)
             }
         }
         if (album == null) items(lib.groupBy { it.platform }.toList(), key = { "a" + it.first }) { (name, list) ->
-            Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Card2).clickable { album = name }) {
+            Box(Modifier.pop().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Card2).clickable { album = name }) {
                 AsyncImage(list.first().uri, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Text("📁 $name (${list.size})", Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .background(Color(0xCC1D1230)).padding(10.dp), color = Color.White, fontWeight = FontWeight.Bold)
             }
         }
         else items(lib.filter { it.platform == album }, key = { it.uri }) { v ->
-            Column {
+            Column(Modifier.pop()) {
                 Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(18.dp))
                     .background(Card2).clickable { play(ctx, v.uri) }) {
                     AsyncImage(v.uri, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

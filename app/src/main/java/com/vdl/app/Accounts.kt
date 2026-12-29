@@ -79,21 +79,12 @@ fun AccountsScreen() {
         else -> videos
     }
 
+    var fetching by remember { mutableStateOf<String?>(null) }
+    var count by remember { mutableIntStateOf(0) }
+    var peek by remember { mutableStateOf(false) }
     fun refresh(a: Account) {
-        error = null
-        ctx.startActivity(android.content.Intent(ctx, TikActivity::class.java).putExtra("name", a.name))
-        return
-        scope.launch {
-            loading = true; error = null
-            try {
-                Store.saveVideos(a, Downloader.fetchAccount(a.url))
-                ver++
-            } catch (e: Exception) {
-                error = (e.message ?: "خطأ").takeLast(300)
-                ctx.startActivity(android.content.Intent(ctx, TikActivity::class.java).putExtra("name", a.name))
-            }
-            loading = false
-        }
+        selected = a.name; count = 0; peek = false; error = null
+        fetching = a.name; loading = true
     }
 
     if (showAdd) {
@@ -119,8 +110,14 @@ fun AccountsScreen() {
         )
     }
 
+    Box(Modifier.fillMaxSize()) {
+    fetching?.let { n ->
+        key(n) { TikFetch(n, { count = it }) { fetching = null; loading = false; peek = false } }
+    }
+    if (peek) Button(onClick = { peek = false }, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)) { Text("رجوع") }
+    else Surface(Modifier.fillMaxSize(), color = Bg) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2), modifier = Modifier.fillMaxSize(),
+        columns = GridCells.Adaptive(160.dp), modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -181,9 +178,11 @@ Column {
             }
         }
         error?.let { Text(it, color = Color(0xFFFF6B6B), fontSize = 12.sp) }
-        OutlinedButton(onClick = {
-            ctx.startActivity(android.content.Intent(ctx, TikActivity::class.java).putExtra("name", acc.name))
-        }) { Text("إعادة جلب كل الفيديوهات") }
+        if (fetching != null) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (count >= 0) Text("جاري جلب الفيديوهات… $count", fontSize = 13.sp, color = Purple)
+            else TextButton(onClick = { peek = true }) { Text("تيك توك ما رجّع شي. اضغط للتحقق") }
+        }
 
         }
         }
@@ -195,11 +194,13 @@ Column {
                 }
             }
         }
+        }
     }
+}
 
 @Composable
 fun VideoCard(v: VideoEntry, done: LibItem?, busy: Boolean, onClick: () -> Unit) {
-    Column {
+    Column(Modifier.pop()) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(14.dp))
                 .background(Card2).clickable(onClick = onClick)

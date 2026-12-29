@@ -5,6 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -97,28 +101,45 @@ fun AppRoot() {
     )
     MaterialTheme(colorScheme = scheme, shapes = Shapes(small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(20.dp))) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Scaffold(
-                containerColor = Bg,
-                bottomBar = {
-                    NavigationBar(Modifier.clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))) {
-                        items.forEachIndexed { i, (label, icon) ->
-                            NavigationBarItem(
-                                selected = Shared.tab.intValue == i,
-                                onClick = { Shared.tab.intValue = i },
-                                icon = { Icon(icon, null) },
-                                label = { Text(label, fontSize = 10.sp, maxLines = 1) }
-                            )
+            val wide = LocalConfiguration.current.screenWidthDp >= 600
+            Row(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2B1850), Bg)))) {
+                if (wide) NavigationRail(containerColor = Color(0xFF26193D)) {
+                    Spacer(Modifier.weight(1f))
+                    items.forEachIndexed { i, (label, icon) ->
+                        NavigationRailItem(Shared.tab.intValue == i, { Shared.tab.intValue = i },
+                            icon = { Icon(icon, null) }, label = { Text(label) })
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
+                Scaffold(
+                    modifier = Modifier.weight(1f),
+                    containerColor = Color.Transparent,
+                    bottomBar = {
+                        if (!wide) NavigationBar(Modifier.clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))) {
+                            items.forEachIndexed { i, (label, icon) ->
+                                NavigationBarItem(
+                                    selected = Shared.tab.intValue == i,
+                                    onClick = { Shared.tab.intValue = i },
+                                    icon = { Icon(icon, null) },
+                                    label = { Text(label, fontSize = 10.sp, maxLines = 1) }
+                                )
+                            }
                         }
                     }
-                }
-            ) { pad ->
-                Box(Modifier.padding(pad).fillMaxSize()) {
-                    when (Shared.tab.intValue) {
-                        0 -> HomeScreen()
-                        1 -> AccountsScreen()
-                        2 -> AlbumsScreen()
-                        3 -> NotesScreen()
-                        else -> SettingsScreen()
+                ) { pad ->
+                    Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        AnimatedContent(
+                            Shared.tab.intValue, Modifier.widthIn(max = 1000.dp), label = "tab",
+                            transitionSpec = { (fadeIn(tween(300)) + slideInVertically { it / 12 }) togetherWith fadeOut(tween(150)) }
+                        ) { tab ->
+                            when (tab) {
+                                0 -> HomeScreen()
+                                1 -> AccountsScreen()
+                                2 -> AlbumsScreen()
+                                3 -> NotesScreen()
+                                else -> SettingsScreen()
+                            }
+                        }
                     }
                 }
             }
