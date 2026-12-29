@@ -17,6 +17,7 @@ object Notes {
     fun init(c: Context) {
         sp = c.getSharedPreferences("notes", Context.MODE_PRIVATE)
         val a = JSONArray(sp!!.getString("n", "[]"))
+        allowed.value = sp!!.getStringSet("on", emptySet())!!.toSet()
         list.value = (0 until a.length()).map { a.getJSONObject(it) }
             .map { Note(it.getString("a"), it.getString("t"), it.getString("x"), it.getLong("d")) }
     }
@@ -32,11 +33,17 @@ object Notes {
         set((listOf(n) + list.value).take(1000))
     }
     fun clear() = set(emptyList())
+    fun remove(n: Note) = set(list.value - n)
+    val allowed = MutableStateFlow<Set<String>>(emptySet())
+    fun toggle(p: String) {
+        allowed.value = if (p in allowed.value) allowed.value - p else allowed.value + p
+        sp?.edit()?.putStringSet("on", allowed.value)?.apply()
+    }
 }
 
 class NoteService : NotificationListenerService() {
     override fun onNotificationPosted(s: StatusBarNotification) {
-        if (s.packageName == packageName || s.isOngoing) return
+        if (s.packageName == packageName || s.isOngoing || s.packageName !in Notes.allowed.value) return
         val e = s.notification.extras
         val title = e.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
         val text = (e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""

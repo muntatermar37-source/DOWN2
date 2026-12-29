@@ -4,6 +4,8 @@ import android.content.*
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.*
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.*
@@ -37,14 +39,40 @@ fun HomeScreen() {
     val tasks by Downloader.tasks.collectAsState()
     val lib by Store.library.collectAsState()
     var link by Shared.link
+    var album by remember { mutableStateOf<String?>(null) }
+    var info by remember { mutableStateOf<LibItem?>(null) }
     val df = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.US) }
+    info?.let { v ->
+        AlertDialog(
+            onDismissRequest = { info = null },
+            title = { Text("معلومات الفيديو") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(v.title)
+                    Text("${v.platform} • ${df.format(Date(v.date))}", fontSize = 12.sp)
+                    if (v.url.isNotBlank()) Text(v.url, color = Purple, modifier = Modifier.clickable {
+                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(v.url))) }
+                    })
+                }
+            },
+            confirmButton = { TextButton({ info = null }) { Text("إغلاق") } },
+            dismissButton = {
+                TextButton({
+                    val u = Uri.parse(v.uri)
+                    if (u.scheme == "file") java.io.File(u.path!!).delete()
+                    else runCatching { ctx.contentResolver.delete(u, null, null) }
+                    Store.removeLib(v.uri); info = null
+                }) { Text("حذف من التطبيق", color = Color(0xFFC62828)) }
+            }
+        )
+    }
     LazyVerticalGrid(
         GridCells.Fixed(2), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(span = { GridItemSpan(2) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("منزّلاتي", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text("مكتبتي", fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), singleLine = true,
                     shape = RoundedCornerShape(30.dp), placeholder = { Text("ألصق الرابط هنا") },
                     trailingIcon = {
@@ -55,60 +83,109 @@ fun HomeScreen() {
                     })
                 Button({ Downloader.enqueue(ctx, link.trim()); link = "" }, Modifier.fillMaxWidth().height(50.dp),
                     enabled = link.isNotBlank()) { Text("تنزيل بأعلى جودة") }
+                Text("الألبومات", fontWeight = FontWeight.Bold)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf<String?>(null) + lib.map { it.platform }.distinct()).forEach { p ->
+                        FilterChip(album == p, { album = p }, {
+                            Text("📁 ${p ?: "الكل"} (${lib.count { p == null || it.platform == p }})")
+                        })
+                    }
+                }
             }
         }
         items(tasks.filter { it.state != 2 }.reversed(), key = { it.key }, span = { GridItemSpan(2) }) { t ->
             Card {
                 Column(Modifier.padding(12.dp)) {
                     Text(t.title.ifBlank { t.url }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (t.state == 3) Text(t.msg, fontSize = 12.sp, color = Color(0xFFFF6B6B))
+                    if (t.state == 3) Text(t.msg, fontSize = 12.sp, color = Color(0xFFC62828))
                     else LinearProgressIndicator(progress = { t.progress }, Modifier.fillMaxWidth())
                 }
             }
         }
-        items(lib, key = { it.uri }) { v ->
+        items(lib.filter { album == null || it.platform == album }, key = { it.uri }) { v ->
             Column {
                 Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(18.dp))
                     .background(Card2).clickable { play(ctx, v.uri) }) {
                     AsyncImage(v.uri, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     Icon(Icons.Default.PlayArrow, null, Modifier.align(Alignment.Center).size(48.dp), tint = Color.White)
-                    IconButton({
-                        try { ctx.contentResolver.delete(Uri.parse(v.uri), null, null) } catch (_: Exception) { }
-                        Store.removeLib(v.uri)
-                    }, Modifier.align(Alignment.TopEnd)) { Icon(Icons.Default.Delete, null, tint = Color.White) }
                 }
-                Text(v.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
-                Text("${v.platform} • ${df.format(Date(v.date))}", fontSize = 11.sp, color = Color.Gray)
-                if (v.url.isNotBlank()) Text("🔗 " + v.url.substringAfter("://").removePrefix("www.").take(22) + "…",
-                    fontSize = 11.sp, color = Purple, maxLines = 1, modifier = Modifier.clickable { copy(ctx, v.url) })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(v.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+                    IconButton({ info = v }) { Icon(Icons.Default.MoreVert, null) }
+                }
             }
         }
     }
 }
 
 @Composable
+fun SwipeAway(onGone: () -> Unit, content: @Composable () -> Unit) {
+    var x by remember { mutableFloatStateOf(0f) }
+    Box(Modifier.offset { IntOffset(x.toInt(), 0) }.draggable(
+        rememberDraggableState { x += it }, Orientation.Horizontal, reverseDirection = true,
+        onDragStopped = { if (kotlin.math.abs(x) > 250f) onGone() else x = 0f }
+    )) { content() }
+}
+
+@Composable
 fun NotesScreen() {
     val ctx = LocalContext.current
     val notes by Notes.list.collectAsState()
-    var q by remember { mutableStateOf("") }
+    var app by remember { mutableStateOf<String?>(null) }
     val df = remember { SimpleDateFormat("MM/dd HH:mm", Locale.US) }
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("الإشعارات المحفوظة", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Row {
-            Button({ ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) { Text("إذن الوصول") }
-            TextButton({ Notes.clear() }) { Text("مسح الكل") }
+        Text("الإشعارات", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (listOf<String?>(null) + notes.map { it.app }.distinct()).forEach { p ->
+                FilterChip(app == p, { app = p }, { Text(p ?: "الكل") })
+            }
         }
-        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("بحث") })
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(notes.filter { q.isBlank() || "${it.app} ${it.title} ${it.text}".contains(q, true) }) { n ->
-                Card(Modifier.fillMaxWidth().clickable { copy(ctx, n.title + "\n" + n.text) }) {
-                    Column(Modifier.padding(10.dp)) {
-                        Text("${n.app} • ${df.format(Date(n.time))}", fontSize = 11.sp, color = Purple)
-                        Text(n.title, fontWeight = FontWeight.Bold)
-                        Text(n.text, fontSize = 13.sp)
+            items(notes.filter { app == null || it.app == app }, key = { "${it.time}${it.app}${it.title}${it.text}".hashCode().toString() + it.time }) { n ->
+                SwipeAway({ Notes.remove(n) }) {
+                    Card(Modifier.fillMaxWidth().clickable { copy(ctx, n.title + "\n" + n.text) }) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text("${n.app} • ${df.format(Date(n.time))}", fontSize = 11.sp, color = Purple)
+                            Text(n.title, fontWeight = FontWeight.Bold)
+                            Text(n.text, fontSize = 13.sp)
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun NoteSettings() {
+    val ctx = LocalContext.current
+    val on by Notes.allowed.collectAsState()
+    var show by remember { mutableStateOf(false) }
+    OutlinedButton({ ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, Modifier.fillMaxWidth()) {
+        Text("إذن الوصول للإشعارات")
+    }
+    OutlinedButton({ show = true }, Modifier.fillMaxWidth()) { Text("التطبيقات المحفوظة إشعاراتها (${on.size})") }
+    if (show) {
+        val apps = remember {
+            val pm = ctx.packageManager
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+                .distinctBy { it.first }.sortedBy { it.second.lowercase() }
+        }
+        AlertDialog(
+            onDismissRequest = { show = false },
+            title = { Text("اختر التطبيقات") },
+            text = {
+                LazyColumn(Modifier.height(400.dp)) {
+                    items(apps, key = { it.first }) { (pkg, label) ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, Modifier.weight(1f))
+                            Switch(pkg in on, { Notes.toggle(pkg) })
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ show = false }) { Text("تم") } }
+        )
     }
 }

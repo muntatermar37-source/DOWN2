@@ -90,7 +90,10 @@ object Downloader {
 
             val f = dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
                 ?.maxByOrNull { it.length() } ?: throw IllegalStateException("لم يتم العثور على الملف المنزّل")
-            val uri = saveToGallery(ctx, f, title.ifBlank { id }, id)
+            saveToGallery(ctx, f, title.ifBlank { id }, id, platformOf(url))
+            val own = File(ctx.filesDir, "videos").apply { mkdirs() }.resolve("$key.${f.extension}")
+            f.copyTo(own, overwrite = true)
+            val uri = Uri.fromFile(own)
             Store.addLib(LibItem(uri.toString(), title.ifBlank { id }, platformOf(url), id, System.currentTimeMillis(), url))
             upd(key) { it.copy(state = 2, progress = 1f, thumb = uri.toString()) }
         } catch (e: Exception) {
@@ -100,14 +103,14 @@ object Downloader {
         }
     }
 
-    private fun saveToGallery(ctx: Context, f: File, title: String, id: String): Uri {
+    private fun saveToGallery(ctx: Context, f: File, title: String, id: String, album: String): Uri {
         val ext = f.extension.lowercase().ifEmpty { "mp4" }
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "video/mp4"
         val clean = title.replace(Regex("[\\\\/:*?\"<>|\\n\\r]"), " ").trim().take(60)
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, "$clean [$id].$ext")
             put(MediaStore.Video.Media.MIME_TYPE, mime)
-            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/VideoDownloader")
+            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/VideoDownloader/" + album.replace(Regex("[^A-Za-z0-9.]"), "").ifBlank { "Other" })
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }
         val r = ctx.contentResolver

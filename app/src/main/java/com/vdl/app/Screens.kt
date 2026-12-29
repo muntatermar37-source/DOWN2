@@ -18,6 +18,13 @@ class PlayerActivity : Activity() {
         val box = FrameLayout(this)
         box.setBackgroundColor(android.graphics.Color.BLACK)
         box.addView(v, FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER))
+        val back = TextView(this)
+        back.text = "←"
+        back.textSize = 32f
+        back.setTextColor(android.graphics.Color.WHITE)
+        back.setPadding(40, 100, 40, 40)
+        back.setOnClickListener { finish() }
+        box.addView(back, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.LEFT))
         setContentView(box)
         v.setMediaController(MediaController(this).also { it.setAnchorView(v) })
         v.setVideoURI(intent.data)
@@ -30,6 +37,7 @@ class TikActivity : Activity() {
     private val found = LinkedHashMap<String, VideoEntry>()
     private val handler = Handler(Looper.getMainLooper())
     private var web: WebView? = null
+    private var saved = 0
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -40,10 +48,8 @@ class TikActivity : Activity() {
         w.settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0 Safari/537.36"
         w.webViewClient = WebViewClient()
         val btn = Button(this)
-        btn.text = "حفظ الفيديوهات (0)"
+        btn.text = "عرض بالقائمة (0)"
         btn.setOnClickListener {
-            val acc = Store.accounts.value.find { it.name == name }
-            if (acc != null && found.isNotEmpty()) Store.saveVideos(acc, found.values.toList())
             finish()
         }
         val col = LinearLayout(this)
@@ -67,7 +73,12 @@ class TikActivity : Activity() {
                                 found[id] = VideoEntry(id, url, x.getString(2), 0, x.getString(1))
                         }
                     }
-                    btn.text = "حفظ الفيديوهات (${found.size})"
+                    btn.text = "عرض بالقائمة (${found.size})"
+                    val acc = Store.accounts.value.find { it.name == name }
+                    if (acc != null && found.size > saved) {
+                        saved = found.size
+                        Store.saveVideos(acc, found.values.toList())
+                    }
                 }
                 handler.postDelayed(this, 2000)
             }

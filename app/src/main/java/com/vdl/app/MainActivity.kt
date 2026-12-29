@@ -9,6 +9,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -53,6 +55,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleIntent(intent)
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
         if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         setContent { AppRoot() }
     }
@@ -73,17 +76,17 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-val Bg = Color(0xFF000000)
-val Card2 = Color(0xFF17181C)
-val Purple = Color(0xFF00C2A8)
+val Bg = Color(0xFFF7F3FF)
+val Card2 = Color(0xFFEADFFC)
+val Purple = Color(0xFF7C4DCC)
 val Green = Color(0xFF1FA463)
 
 @Composable
 fun AppRoot() {
-    val scheme = darkColorScheme(
-        primary = Purple, onPrimary = Color.White, background = Bg, surface = Color(0xFF0D0E11),
-        surfaceVariant = Card2, onBackground = Color.White, onSurface = Color.White,
-        secondaryContainer = Color(0xFF103D37)
+    val scheme = lightColorScheme(
+        primary = Purple, onPrimary = Color.White, background = Bg, surface = Color(0xFFFFFFFF),
+        surfaceVariant = Card2, onBackground = Color(0xFF21182E), onSurface = Color(0xFF21182E),
+        secondaryContainer = Color(0xFFD9C6F7)
     )
     val items = listOf(
         "الرئيسية" to Icons.Default.Home,
@@ -155,7 +158,7 @@ fun SettingsScreen() {
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("الإعدادات", fontSize = 24.sp, fontWeight = FontWeight.Bold)
 
         Card(colors = CardDefaults.cardColors(containerColor = Card2)) {
@@ -216,6 +219,7 @@ fun SettingsScreen() {
                 OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
             Text("استيراد كوكيز تيك توك (cookies.txt)")
         }
+            NoteSettings()
             Text("المستودع: ${BuildConfig.REPO}", fontSize = 12.sp, color = Color.Gray)
         }
     }

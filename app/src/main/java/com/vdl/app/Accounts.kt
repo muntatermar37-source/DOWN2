@@ -88,6 +88,7 @@ fun AccountsScreen() {
                 ver++
             } catch (e: Exception) {
                 error = (e.message ?: "خطأ").takeLast(300)
+                ctx.startActivity(android.content.Intent(ctx, TikActivity::class.java).putExtra("name", a.name))
             }
             loading = false
         }
@@ -204,19 +205,19 @@ fun VideoCard(v: VideoEntry, done: LibItem?, busy: Boolean, onClick: () -> Unit)
             if (model != null) AsyncImage(model, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
                 when {
-                    done != null -> Surface(color = Green, shape = RoundedCornerShape(50)) {
+                    done != null -> Surface(color = Green, contentColor = Color.White, shape = RoundedCornerShape(50)) {
                         Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.PlayArrow, null, Modifier.size(14.dp)); Text("تشغيل", fontSize = 11.sp)
                         }
                     }
                     busy -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    else -> Surface(color = Color(0x99000000), shape = CircleShape) {
+                    else -> Surface(color = Color(0x99000000), contentColor = Color.White, shape = CircleShape) {
                         Icon(Icons.Default.Download, null, Modifier.padding(6.dp).size(18.dp))
                     }
                 }
             }
             if (v.duration > 0) Surface(
-                color = Color(0x99000000), shape = RoundedCornerShape(8.dp),
+                color = Color(0x99000000), contentColor = Color.White, shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
             ) { Text(fmtDur(v.duration), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) }
         }
