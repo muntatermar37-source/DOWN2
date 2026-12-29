@@ -26,6 +26,14 @@ object Downloader {
 
     fun isActive(url: String) = tasks.value.any { it.url == url && it.state < 2 }
 
+    private val jobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
+
+    fun cancel(key: String) {
+        tasks.update { l -> l.filter { it.key != key } }
+        jobs.remove(key)?.cancel()
+        scope.launch { runCatching { YoutubeDL.getInstance().destroyProcessById(key) } }
+    }
+
     fun clearFinished() { tasks.update { l -> l.filter { it.state < 2 } } }
 
     fun enqueue(ctx: Context, url: String, vid: String = "", title: String = "") {
@@ -34,7 +42,7 @@ object Downloader {
         val key = UUID.randomUUID().toString()
         tasks.update { it + Task(key, url, title) }
         app.startForegroundService(android.content.Intent(app, DownloadService::class.java))
-        scope.launch { sem.withPermit { run(app, key, url, vid, title) } }
+        jobs[key] = scope.launch { sem.withPermit { run(app, key, url, vid, title) } }
     }
 
     private fun upd(key: String, f: (Task) -> Task) {
@@ -48,7 +56,7 @@ object Downloader {
         }
     }
 
-    private suspend fun run(ctx: Context, key: String, url: String, vid: String, title0: String) {
+    private suspend fun run(ctx: Context, key: String, url: String, vid: String, title0: String) = coroutineScope {
         upd(key) { it.copy(state = 1) }
         val dir = File(ctx.cacheDir, "dl/$key").apply { mkdirs() }
         try {
@@ -90,6 +98,7 @@ object Downloader {
 
             val f = dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
                 ?.maxByOrNull { it.length() } ?: throw IllegalStateException("لم يتم العثور على الملف المنزّل")
+            ensureActive()
             saveToGallery(ctx, f, title.ifBlank { id }, id, platformOf(url))
             val own = File(ctx.filesDir, "videos").apply { mkdirs() }.resolve("$key.${f.extension}")
             f.copyTo(own, overwrite = true)

@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleIntent(intent)
-        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         setContent { AppRoot() }
     }
@@ -76,21 +76,22 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-val Bg = Color(0xFFF7F3FF)
-val Card2 = Color(0xFFEADFFC)
-val Purple = Color(0xFF7C4DCC)
+val Bg = Color(0xFF1D1230)
+val Card2 = Color(0xFF33234F)
+val Purple = Color(0xFFB794F6)
 val Green = Color(0xFF1FA463)
 
 @Composable
 fun AppRoot() {
-    val scheme = lightColorScheme(
-        primary = Purple, onPrimary = Color.White, background = Bg, surface = Color(0xFFFFFFFF),
-        surfaceVariant = Card2, onBackground = Color(0xFF21182E), onSurface = Color(0xFF21182E),
-        secondaryContainer = Color(0xFFD9C6F7)
+    val scheme = darkColorScheme(
+        primary = Purple, onPrimary = Color(0xFF1D1230), background = Bg, surface = Color(0xFF26193D),
+        surfaceVariant = Card2, onBackground = Color(0xFFF1EAFF), onSurface = Color(0xFFF1EAFF),
+        secondaryContainer = Color(0xFF4B3475)
     )
     val items = listOf(
         "الرئيسية" to Icons.Default.Home,
         "تيك توك" to Icons.Default.Person,
+        "التنزيلات" to Icons.Default.VideoLibrary,
         "الإشعارات" to Icons.Default.Notifications,
         "الإعدادات" to Icons.Default.Settings
     )
@@ -105,7 +106,7 @@ fun AppRoot() {
                                 selected = Shared.tab.intValue == i,
                                 onClick = { Shared.tab.intValue = i },
                                 icon = { Icon(icon, null) },
-                                label = { Text(label) }
+                                label = { Text(label, fontSize = 10.sp, maxLines = 1) }
                             )
                         }
                     }
@@ -115,7 +116,8 @@ fun AppRoot() {
                     when (Shared.tab.intValue) {
                         0 -> HomeScreen()
                         1 -> AccountsScreen()
-                        2 -> NotesScreen()
+                        2 -> AlbumsScreen()
+                        3 -> NotesScreen()
                         else -> SettingsScreen()
                     }
                 }

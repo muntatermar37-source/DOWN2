@@ -4,6 +4,7 @@ import android.content.*
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.*
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.*
@@ -37,8 +38,42 @@ fun copy(ctx: Context, text: String) {
 fun HomeScreen() {
     val ctx = LocalContext.current
     val tasks by Downloader.tasks.collectAsState()
-    val lib by Store.library.collectAsState()
     var link by Shared.link
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("تنزيل فيديو", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    shape = RoundedCornerShape(30.dp), placeholder = { Text("ألصق الرابط هنا") },
+                    trailingIcon = {
+                        IconButton({
+                            ctx.getSystemService(ClipboardManager::class.java).primaryClip
+                                ?.getItemAt(0)?.text?.let { link = it.toString().trim() }
+                        }) { Icon(Icons.Default.ContentPaste, null) }
+                    })
+                Button({ Downloader.enqueue(ctx, link.trim()); link = "" }, Modifier.fillMaxWidth().height(50.dp),
+                    enabled = link.isNotBlank()) { Text("تنزيل بأعلى جودة") }
+        tasks.reversed().forEach { t ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(t.title.ifBlank { t.url }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    when (t.state) {
+                        2 -> Text("✔ تم الحفظ", color = Green)
+                        3 -> Text(t.msg, fontSize = 12.sp, color = Color(0xFFFF8A80))
+                        else -> {
+                            LinearProgressIndicator(progress = { t.progress }, Modifier.fillMaxWidth())
+                            Text(if (t.state == 0) "بالانتظار…" else "${(t.progress * 100).toInt()}%", fontSize = 12.sp)
+                        }
+                    }
+                    TextButton({ Downloader.cancel(t.key) }) { Text(if (t.state < 2) "إلغاء التنزيل" else "إخفاء") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AlbumsScreen() {
+    val ctx = LocalContext.current
+    val lib by Store.library.collectAsState()
     var album by remember { mutableStateOf<String?>(null) }
     var info by remember { mutableStateOf<LibItem?>(null) }
     val df = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.US) }
@@ -66,43 +101,25 @@ fun HomeScreen() {
             }
         )
     }
+    androidx.activity.compose.BackHandler(album != null) { album = null }
     LazyVerticalGrid(
         GridCells.Fixed(2), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(span = { GridItemSpan(2) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("مكتبتي", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    shape = RoundedCornerShape(30.dp), placeholder = { Text("ألصق الرابط هنا") },
-                    trailingIcon = {
-                        IconButton({
-                            ctx.getSystemService(ClipboardManager::class.java).primaryClip
-                                ?.getItemAt(0)?.text?.let { link = it.toString().trim() }
-                        }) { Icon(Icons.Default.ContentPaste, null) }
-                    })
-                Button({ Downloader.enqueue(ctx, link.trim()); link = "" }, Modifier.fillMaxWidth().height(50.dp),
-                    enabled = link.isNotBlank()) { Text("تنزيل بأعلى جودة") }
-                Text("الألبومات", fontWeight = FontWeight.Bold)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (listOf<String?>(null) + lib.map { it.platform }.distinct()).forEach { p ->
-                        FilterChip(album == p, { album = p }, {
-                            Text("📁 ${p ?: "الكل"} (${lib.count { p == null || it.platform == p }})")
-                        })
-                    }
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (album != null) IconButton({ album = null }) { Icon(Icons.Default.ArrowBack, null) }
+                Text(album ?: "التنزيلات", fontSize = 28.sp, fontWeight = FontWeight.Bold)
             }
         }
-        items(tasks.filter { it.state != 2 }.reversed(), key = { it.key }, span = { GridItemSpan(2) }) { t ->
-            Card {
-                Column(Modifier.padding(12.dp)) {
-                    Text(t.title.ifBlank { t.url }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (t.state == 3) Text(t.msg, fontSize = 12.sp, color = Color(0xFFC62828))
-                    else LinearProgressIndicator(progress = { t.progress }, Modifier.fillMaxWidth())
-                }
+        if (album == null) items(lib.groupBy { it.platform }.toList(), key = { "a" + it.first }) { (name, list) ->
+            Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Card2).clickable { album = name }) {
+                AsyncImage(list.first().uri, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Text("📁 $name (${list.size})", Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Color(0xCC1D1230)).padding(10.dp), color = Color.White, fontWeight = FontWeight.Bold)
             }
         }
-        items(lib.filter { album == null || it.platform == album }, key = { it.uri }) { v ->
+        else items(lib.filter { it.platform == album }, key = { it.uri }) { v ->
             Column {
                 Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(18.dp))
                     .background(Card2).clickable { play(ctx, v.uri) }) {
@@ -159,12 +176,12 @@ fun NotesScreen() {
 @Composable
 fun NoteSettings() {
     val ctx = LocalContext.current
-    val on by Notes.allowed.collectAsState()
+    val on by Notes.blocked.collectAsState()
     var show by remember { mutableStateOf(false) }
     OutlinedButton({ ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, Modifier.fillMaxWidth()) {
         Text("إذن الوصول للإشعارات")
     }
-    OutlinedButton({ show = true }, Modifier.fillMaxWidth()) { Text("التطبيقات المحفوظة إشعاراتها (${on.size})") }
+    OutlinedButton({ show = true }, Modifier.fillMaxWidth()) { Text("اختيار تطبيقات الإشعارات") }
     if (show) {
         val apps = remember {
             val pm = ctx.packageManager
@@ -180,7 +197,7 @@ fun NoteSettings() {
                     items(apps, key = { it.first }) { (pkg, label) ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(label, Modifier.weight(1f))
-                            Switch(pkg in on, { Notes.toggle(pkg) })
+                            Switch(pkg !in on, { Notes.toggle(pkg) })
                         }
                     }
                 }

@@ -80,7 +80,9 @@ fun AccountsScreen() {
     }
 
     fun refresh(a: Account) {
-        if (loading) return
+        error = null
+        ctx.startActivity(android.content.Intent(ctx, TikActivity::class.java).putExtra("name", a.name))
+        return
         scope.launch {
             loading = true; error = null
             try {

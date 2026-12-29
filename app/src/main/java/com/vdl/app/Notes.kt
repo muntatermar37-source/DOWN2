@@ -17,7 +17,7 @@ object Notes {
     fun init(c: Context) {
         sp = c.getSharedPreferences("notes", Context.MODE_PRIVATE)
         val a = JSONArray(sp!!.getString("n", "[]"))
-        allowed.value = sp!!.getStringSet("on", emptySet())!!.toSet()
+        blocked.value = sp!!.getStringSet("off", emptySet())!!.toSet()
         list.value = (0 until a.length()).map { a.getJSONObject(it) }
             .map { Note(it.getString("a"), it.getString("t"), it.getString("x"), it.getLong("d")) }
     }
@@ -34,16 +34,16 @@ object Notes {
     }
     fun clear() = set(emptyList())
     fun remove(n: Note) = set(list.value - n)
-    val allowed = MutableStateFlow<Set<String>>(emptySet())
+    val blocked = MutableStateFlow<Set<String>>(emptySet())
     fun toggle(p: String) {
-        allowed.value = if (p in allowed.value) allowed.value - p else allowed.value + p
-        sp?.edit()?.putStringSet("on", allowed.value)?.apply()
+        blocked.value = if (p in blocked.value) blocked.value - p else blocked.value + p
+        sp?.edit()?.putStringSet("off", blocked.value)?.apply()
     }
 }
 
 class NoteService : NotificationListenerService() {
     override fun onNotificationPosted(s: StatusBarNotification) {
-        if (s.packageName == packageName || s.isOngoing || s.packageName !in Notes.allowed.value) return
+        if (s.packageName == packageName || s.isOngoing || s.packageName in Notes.blocked.value) return
         val e = s.notification.extras
         val title = e.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
         val text = (e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
