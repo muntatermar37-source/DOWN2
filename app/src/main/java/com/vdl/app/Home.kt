@@ -109,6 +109,16 @@ fun AlbumsScreen() {
     val lib by Store.library.collectAsState()
     var album by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
+    var create by remember { mutableStateOf(false) }
+    if (create) {
+        var name by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { create = false },
+            title = { Text("ألبوم جديد") },
+            text = { OutlinedTextField(name, { name = it }, singleLine = true, placeholder = { Text("اسم الألبوم") }) },
+            confirmButton = { TextButton({ Albums.create(name); create = false }) { Text("إنشاء") } }
+        )
+    }
     if (menu) AlertDialog(
         onDismissRequest = { menu = false },
         title = { Text("حفظ نسخة بالاستوديو") },
@@ -134,6 +144,15 @@ fun AlbumsScreen() {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(v.title)
                     Text("${v.platform} • ${df.format(Date(v.date))}", fontSize = 12.sp)
+                    if (Albums.names.value.isNotEmpty()) {
+                        Text("نقل إلى ألبوم:", fontWeight = FontWeight.Bold)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            (listOf<String?>(null) + Albums.names.value).forEach { n ->
+                                val label = n ?: v.platform
+                                FilterChip(Albums.of(v) == label, { Albums.move(v, n) }, { Text(label) })
+                            }
+                        }
+                    }
                     if (v.url.isNotBlank()) Text(v.url, color = Purple, modifier = Modifier.clickable {
                         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(v.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     })
@@ -160,18 +179,20 @@ fun AlbumsScreen() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (album != null) IconButton({ album = null }) { Icon(Icons.Default.ArrowBack, null) }
                 Box(Modifier.weight(1f)) { Header(album ?: "التنزيلات", Icons.Default.VideoLibrary) }
+                if (album == null) IconButton({ create = true }) { Icon(Icons.Default.CreateNewFolder, "ألبوم جديد") }
+                else if (album in Albums.names.value) IconButton({ Albums.delete(album!!); album = null }) { Icon(Icons.Default.FolderDelete, "حذف الألبوم") }
                 IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, null) }
             }
             }
         }
-        if (album == null) items(lib.groupBy { it.platform }.toList(), key = { "a" + it.first }) { (name, list) ->
+        if (album == null) items((Albums.names.value.associateWith { emptyList<LibItem>() } + lib.groupBy { Albums.of(it) }).toList(), key = { "a" + it.first }) { (name, list) ->
             Box(Modifier.pop().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Card2).clickable { album = name }) {
-                AsyncImage(list.first().uri, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                AsyncImage(list.firstOrNull()?.uri, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Text("📁 $name (${list.size})", Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .background(Color(0xCC1D1230)).padding(10.dp), color = Color.White, fontWeight = FontWeight.Bold)
             }
         }
-        else items(lib.filter { it.platform == album }, key = { it.uri }) { v ->
+        else items(lib.filter { Albums.of(it) == album }, key = { it.uri }) { v ->
             Column(Modifier.pop()) {
                 Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(18.dp))
                     .background(Card2).clickable { play(ctx, v.uri) }) {
