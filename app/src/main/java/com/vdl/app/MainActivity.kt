@@ -113,12 +113,13 @@ fun AppRoot() {
     MaterialTheme(colorScheme = scheme, shapes = Shapes(small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(20.dp))) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             val wide = LocalConfiguration.current.screenWidthDp >= 600
+            val reelsCtx = androidx.compose.ui.platform.LocalContext.current
             if (Lock.locked.value) Surface(Modifier.fillMaxSize(), color = Bg) { LockScreen() }
             else Row(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2B1850), Bg)))) {
                 if (wide) NavigationRail(containerColor = Color(0xFF26193D)) {
                     Spacer(Modifier.weight(1f))
                     items.forEachIndexed { i, (label, icon) ->
-                        NavigationRailItem(Shared.tab.intValue == i, { if (i == 1) openReels(this@MainActivity) else Shared.tab.intValue = i },
+                        NavigationRailItem(Shared.tab.intValue == i, { if (i == 1) openReels(reelsCtx) else Shared.tab.intValue = i },
                             icon = { Icon(icon, null) }, label = { Text(label) })
                     }
                     Spacer(Modifier.weight(1f))
@@ -132,7 +133,7 @@ fun AppRoot() {
                             items.forEachIndexed { i, (label, icon) ->
                                 NavigationBarItem(
                                     selected = Shared.tab.intValue == i,
-                                    onClick = { if (i == 1) openReels(this@MainActivity) else Shared.tab.intValue = i },
+                                    onClick = { if (i == 1) openReels(reelsCtx) else Shared.tab.intValue = i },
                                     icon = { Icon(icon, null) },
                                     label = { Text(label, fontSize = 10.sp, maxLines = 1) }
                                 )
