@@ -105,7 +105,7 @@ fun AppRoot() {
     )
     val items = listOf(
         "الرئيسية" to Icons.Default.Home,
-        "تيك توك" to Icons.Default.Person,
+        "ريلز" to Icons.Default.Slideshow,
         "التنزيلات" to Icons.Default.VideoLibrary,
         "الإشعارات" to Icons.Default.Notifications,
         "الإعدادات" to Icons.Default.Settings
@@ -118,7 +118,7 @@ fun AppRoot() {
                 if (wide) NavigationRail(containerColor = Color(0xFF26193D)) {
                     Spacer(Modifier.weight(1f))
                     items.forEachIndexed { i, (label, icon) ->
-                        NavigationRailItem(Shared.tab.intValue == i, { Shared.tab.intValue = i },
+                        NavigationRailItem(Shared.tab.intValue == i, { if (i == 1) openReels(this@MainActivity) else Shared.tab.intValue = i },
                             icon = { Icon(icon, null) }, label = { Text(label) })
                     }
                     Spacer(Modifier.weight(1f))
@@ -132,7 +132,7 @@ fun AppRoot() {
                             items.forEachIndexed { i, (label, icon) ->
                                 NavigationBarItem(
                                     selected = Shared.tab.intValue == i,
-                                    onClick = { Shared.tab.intValue = i },
+                                    onClick = { if (i == 1) openReels(this@MainActivity) else Shared.tab.intValue = i },
                                     icon = { Icon(icon, null) },
                                     label = { Text(label, fontSize = 10.sp, maxLines = 1) }
                                 )
@@ -147,8 +147,7 @@ fun AppRoot() {
                         ) { tab ->
                             when (tab) {
                                 0 -> HomeScreen()
-                                1 -> AccountsScreen()
-                                2 -> AlbumsScreen()
+                                                                2 -> AlbumsScreen()
                                 3 -> NotesScreen()
                                 else -> SettingsScreen()
                             }
@@ -260,3 +259,8 @@ fun SettingsScreen() {
             Text("المستودع: ${BuildConfig.REPO}", fontSize = 12.sp, color = Color.Gray)
         }
     }
+
+fun openReels(ctx: Context) {
+    if (Store.library.value.isEmpty()) android.widget.Toast.makeText(ctx, "نزّل فيديو أولاً", android.widget.Toast.LENGTH_SHORT).show()
+    else reels(ctx, Store.library.value)
+}

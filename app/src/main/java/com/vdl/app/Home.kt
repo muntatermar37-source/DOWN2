@@ -4,6 +4,7 @@ import android.content.*
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.*
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
@@ -44,7 +45,7 @@ fun HomeScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF7C4DCC), Color(0xFF4B3475))))
+                .background(movingBrush())
                 .padding(20.dp), verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Default.CloudDownload, null, Modifier.size(44.dp), tint = Color.White)
@@ -107,6 +108,22 @@ fun AlbumsScreen() {
     val ctx = LocalContext.current
     val lib by Store.library.collectAsState()
     var album by remember { mutableStateOf<String?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    if (menu) AlertDialog(
+        onDismissRequest = { menu = false },
+        title = { Text("حفظ نسخة بالاستوديو") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                (listOf("TikTok", "Instagram", "YouTube", "X", "Facebook") + lib.map { it.platform }).distinct().forEach { name ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, Modifier.weight(1f))
+                        Switch(name !in Gallery.off.value, { Gallery.set(name, it) })
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton({ menu = false }) { Text("تم") } }
+    )
     var info by remember { mutableStateOf<LibItem?>(null) }
     val df = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.US) }
     info?.let { v ->
@@ -118,7 +135,7 @@ fun AlbumsScreen() {
                     Text(v.title)
                     Text("${v.platform} • ${df.format(Date(v.date))}", fontSize = 12.sp)
                     if (v.url.isNotBlank()) Text(v.url, color = Purple, modifier = Modifier.clickable {
-                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(v.url))) }
+                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(v.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     })
                 }
             },
@@ -142,17 +159,8 @@ fun AlbumsScreen() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (album != null) IconButton({ album = null }) { Icon(Icons.Default.ArrowBack, null) }
-                Header(album ?: "التنزيلات", Icons.Default.VideoLibrary)
-            }
-            album?.let { name ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("حفظ نسخة بالاستوديو (للتنزيلات الجديدة)", Modifier.weight(1f), fontSize = 13.sp)
-                    Switch(name !in Gallery.off.value, { Gallery.set(name, it) })
-                }
-            }
-            Button({ reels(ctx, lib.filter { album == null || it.platform == album }) }, Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(18.dp)) {
-                Icon(Icons.Default.Slideshow, null); Spacer(Modifier.width(8.dp)); Text("ريلز خاص بيك")
+                Box(Modifier.weight(1f)) { Header(album ?: "التنزيلات", Icons.Default.VideoLibrary) }
+                IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, null) }
             }
             }
         }
@@ -293,4 +301,14 @@ fun Header(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector)
         Spacer(Modifier.width(12.dp))
         Text(title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
     }
+}
+
+@Composable
+fun movingBrush(): androidx.compose.ui.graphics.Brush {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "bg")
+    val x by t.animateFloat(0f, 900f, androidx.compose.animation.core.infiniteRepeatable(
+        androidx.compose.animation.core.tween(4000), androidx.compose.animation.core.RepeatMode.Reverse), label = "x")
+    return androidx.compose.ui.graphics.Brush.linearGradient(
+        listOf(Color(0xFF8E5BF0), Color(0xFFD062B8), Color(0xFF4B3475)),
+        start = androidx.compose.ui.geometry.Offset(x, 0f), end = androidx.compose.ui.geometry.Offset(x + 700f, 400f))
 }

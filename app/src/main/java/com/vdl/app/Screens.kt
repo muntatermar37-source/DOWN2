@@ -19,6 +19,15 @@ class PlayerActivity : Activity() {
         val p = androidx.media3.exoplayer.ExoPlayer.Builder(this).build().also { player = it }
         val view = androidx.media3.ui.PlayerView(this)
         view.player = p
+        val isReel = intent.hasExtra("list")
+        view.useController = !isReel
+        if (isReel) view.setOnClickListener { if (p.isPlaying) p.pause() else p.play() }
+        view.setOnLongClickListener { p.setPlaybackSpeed(2f); true }
+        view.setOnTouchListener { _, e ->
+            if (e.action == android.view.MotionEvent.ACTION_UP || e.action == android.view.MotionEvent.ACTION_CANCEL)
+                p.setPlaybackSpeed(speed)
+            false
+        }
         view.keepScreenOn = true
         view.setBackgroundColor(android.graphics.Color.BLACK)
         view.fitsSystemWindows = true
@@ -31,6 +40,17 @@ class PlayerActivity : Activity() {
         back.setPadding(40, 100, 40, 40)
         back.setOnClickListener { finish() }
         box.addView(back, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.RIGHT))
+        val rate = TextView(this)
+        rate.text = "1x"
+        rate.textSize = 18f
+        rate.setTextColor(android.graphics.Color.WHITE)
+        rate.setPadding(40, 110, 40, 40)
+        rate.setOnClickListener {
+            speed = when (speed) { 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; 2f -> 0.5f; else -> 1f }
+            p.setPlaybackSpeed(speed)
+            rate.text = "${speed}x".replace(".0x", "x")
+        }
+        box.addView(rate, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.LEFT))
         setContentView(box)
         p.setMediaItem(androidx.media3.common.MediaItem.fromUri(uri))
         p.repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
@@ -38,6 +58,7 @@ class PlayerActivity : Activity() {
         p.play()
     }
     private var index = 0
+    private var speed = 1f
     private val gestures by lazy {
         android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
             override fun onFling(a: android.view.MotionEvent?, b: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
