@@ -25,18 +25,43 @@ class PlayerActivity : Activity() {
         val box = FrameLayout(this)
         box.addView(view)
         val back = TextView(this)
-        back.text = "←"
+        back.text = "➜"
         back.textSize = 32f
         back.setTextColor(android.graphics.Color.WHITE)
         back.setPadding(40, 100, 40, 40)
         back.setOnClickListener { finish() }
-        box.addView(back, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.LEFT))
+        box.addView(back, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.RIGHT))
         setContentView(box)
         p.setMediaItem(androidx.media3.common.MediaItem.fromUri(uri))
         p.repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
         p.prepare()
         p.play()
     }
+    private var index = 0
+    private val gestures by lazy {
+        android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(a: android.view.MotionEvent?, b: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                if (kotlin.math.abs(vy) > 1200 && kotlin.math.abs(vy) > kotlin.math.abs(vx)) move(if (vy < 0) 1 else -1)
+                return false
+            }
+        })
+    }
+    private fun move(step: Int) {
+        val list = intent.getStringArrayListExtra("list") ?: return
+        index = (index + step + list.size) % list.size
+        player?.setMediaItem(androidx.media3.common.MediaItem.fromUri(android.net.Uri.parse(list[index])))
+        player?.play()
+        findViewById<android.view.View>(android.R.id.content).apply {
+            translationY = step * height * 0.4f
+            animate().translationY(0f).setDuration(250).start()
+        }
+    }
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+        gestures.onTouchEvent(e)
+        return super.dispatchTouchEvent(e)
+    }
+    override fun onPause() { super.onPause(); Lock.touch() }
+    override fun onRestart() { super.onRestart(); if (Lock.expired()) finish() }
     override fun onStop() { super.onStop(); player?.pause() }
     override fun onDestroy() { player?.release(); super.onDestroy() }
 }

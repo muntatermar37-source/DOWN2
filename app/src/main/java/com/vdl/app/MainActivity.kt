@@ -56,6 +56,17 @@ object Shared {
 }
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        if (Lock.expired()) Lock.locked.value = true
+    }
+    override fun onPause() { super.onPause(); Lock.touch() }
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 77 && resultCode == RESULT_OK) { Lock.left = System.currentTimeMillis(); Lock.locked.value = false }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleIntent(intent)
@@ -102,7 +113,8 @@ fun AppRoot() {
     MaterialTheme(colorScheme = scheme, shapes = Shapes(small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(20.dp))) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             val wide = LocalConfiguration.current.screenWidthDp >= 600
-            Row(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2B1850), Bg)))) {
+            if (Lock.locked.value) Surface(Modifier.fillMaxSize(), color = Bg) { LockScreen() }
+            else Row(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2B1850), Bg)))) {
                 if (wide) NavigationRail(containerColor = Color(0xFF26193D)) {
                     Spacer(Modifier.weight(1f))
                     items.forEachIndexed { i, (label, icon) ->
@@ -114,6 +126,7 @@ fun AppRoot() {
                 Scaffold(
                     modifier = Modifier.weight(1f),
                     containerColor = Color.Transparent,
+                    contentColor = Color(0xFFF1EAFF),
                     bottomBar = {
                         if (!wide) NavigationBar(Modifier.clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))) {
                             items.forEachIndexed { i, (label, icon) ->
@@ -242,6 +255,7 @@ fun SettingsScreen() {
                 OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
             Text("استيراد كوكيز تيك توك (cookies.txt)")
         }
+            LockSetting()
             NoteSettings()
             Text("المستودع: ${BuildConfig.REPO}", fontSize = 12.sp, color = Color.Gray)
         }

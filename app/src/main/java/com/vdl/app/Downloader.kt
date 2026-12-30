@@ -99,7 +99,7 @@ object Downloader {
             val f = dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
                 ?.maxByOrNull { it.length() } ?: throw IllegalStateException("لم يتم العثور على الملف المنزّل")
             ensureActive()
-            saveToGallery(ctx, f, title.ifBlank { id }, id, platformOf(url))
+            if (platformOf(url) !in Gallery.off.value) saveToGallery(ctx, f, title.ifBlank { id }, id, platformOf(url))
             val own = File(ctx.filesDir, "videos").apply { mkdirs() }.resolve("$key.${f.extension}")
             f.copyTo(own, overwrite = true)
             val uri = Uri.fromFile(own)

@@ -4,6 +4,8 @@ import android.content.*
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.*
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.*
 import androidx.compose.ui.unit.IntOffset
@@ -137,9 +139,21 @@ fun AlbumsScreen() {
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (album != null) IconButton({ album = null }) { Icon(Icons.Default.ArrowBack, null) }
                 Header(album ?: "التنزيلات", Icons.Default.VideoLibrary)
+            }
+            album?.let { name ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("حفظ نسخة بالاستوديو (للتنزيلات الجديدة)", Modifier.weight(1f), fontSize = 13.sp)
+                    Switch(name !in Gallery.off.value, { Gallery.set(name, it) })
+                }
+            }
+            Button({ reels(ctx, lib.filter { album == null || it.platform == album }) }, Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(18.dp)) {
+                Icon(Icons.Default.Slideshow, null); Spacer(Modifier.width(8.dp)); Text("ريلز خاص بيك")
+            }
             }
         }
         if (album == null) items(lib.groupBy { it.platform }.toList(), key = { "a" + it.first }) { (name, list) ->
@@ -167,11 +181,23 @@ fun AlbumsScreen() {
 
 @Composable
 fun SwipeAway(onGone: () -> Unit, content: @Composable () -> Unit) {
-    var x by remember { mutableFloatStateOf(0f) }
-    Box(Modifier.offset { IntOffset(x.toInt(), 0) }.draggable(
-        rememberDraggableState { x += it }, Orientation.Horizontal, reverseDirection = true,
-        onDragStopped = { if (kotlin.math.abs(x) > 250f) onGone() else x = 0f }
-    )) { content() }
+    val x = remember { androidx.compose.animation.core.Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var width by remember { mutableFloatStateOf(1000f) }
+    Box(Modifier.fillMaxWidth().onSizeChanged { width = it.width.toFloat() }) {
+        if (x.value != 0f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(20.dp)).background(Color(0xFFB3261E)),
+            contentAlignment = Alignment.Center) { Icon(Icons.Default.Delete, null, tint = Color.White) }
+        Box(Modifier.offset { IntOffset(x.value.toInt(), 0) }.draggable(
+            rememberDraggableState { d -> scope.launch { x.snapTo(x.value + d) } }, Orientation.Horizontal,
+            reverseDirection = true,
+            onDragStopped = { v ->
+                if (kotlin.math.abs(x.value) > width * 0.3f || kotlin.math.abs(v) > 2500f) {
+                    x.animateTo(if (x.value > 0) width else -width)
+                    onGone()
+                } else x.animateTo(0f)
+            }
+        )) { content() }
+    }
 }
 
 @Composable
@@ -181,7 +207,17 @@ fun NotesScreen() {
     var app by remember { mutableStateOf<String?>(null) }
     val df = remember { SimpleDateFormat("MM/dd HH:mm", Locale.US) }
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Header("الإشعارات", Icons.Default.NotificationsActive)
+        var ask by remember { mutableStateOf(false) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Header("الإشعارات", Icons.Default.NotificationsActive) }
+            TextButton({ ask = true }, enabled = notes.isNotEmpty()) { Text("مسح الكل") }
+        }
+        if (ask) AlertDialog(
+            onDismissRequest = { ask = false },
+            title = { Text("مسح كل الإشعارات؟") },
+            confirmButton = { TextButton({ Notes.clear(); ask = false }) { Text("مسح") } },
+            dismissButton = { TextButton({ ask = false }) { Text("إلغاء") } }
+        )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (listOf<String?>(null) + notes.map { it.app }.distinct()).forEach { p ->
                 FilterChip(app == p, { app = p }, { Text(p ?: "الكل") })
